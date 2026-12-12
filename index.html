@@ -566,7 +566,7 @@ footer { position:fixed; bottom:0; left:0; right:0; background:var(--surface); b
       </div>
       <div style="grid-column:1/-1">
         <label>Translation</label>
-        <input id="f-english" type="text" placeholder="Car">
+        <input id="f-english" type="text" placeholder="car" autocapitalize="off">
       </div>
       <div style="grid-column:1/-1">
         <label>Tags</label>
@@ -738,7 +738,7 @@ footer { position:fixed; bottom:0; left:0; right:0; background:var(--surface); b
       <div class="tag-select-wrap" id="craft-tag-wrap"></div>
     </div>
     <!-- custom translation -->
-    <input class="craft-custom-input" id="craft-custom" type="text" placeholder="Custom translation (optional)">
+    <input class="craft-custom-input" id="craft-custom" type="text" placeholder="Custom translation (optional)" autocapitalize="off">
     <!-- media + gender inline -->
     <div class="craft-media-row">
       <input type="file" id="craft-camera-input" accept="image/*" capture="environment" style="display:none" onchange="handlePhotoFile(this,'craft')">
@@ -960,7 +960,7 @@ footer { position:fixed; bottom:0; left:0; right:0; background:var(--surface); b
       </div>
       <div class="edit-field">
         <label>Translation</label>
-        <input id="edit-english" type="text">
+        <input id="edit-english" type="text" autocapitalize="off">
       </div>
       <div class="edit-field">
         <label>Tags</label>
@@ -2492,7 +2492,7 @@ async function retranslateManual(direction) {
       const target = document.getElementById('f-target').value.trim();
       if (!target) { toast('Enter a target word first.'); return; }
       const english = await translate(target, m.myMemory, 'en');
-      document.getElementById('f-english').value = english;
+      document.getElementById('f-english').value = lowerFirst(english);
       document.getElementById('f-english').classList.remove('field-error');
       if (m.rtl) document.getElementById('f-roman').value = roughRomanise(target);
       lookupGender(target, m.myMemory).then(g=>{if(g)applyGender(g,'manual');}).catch(()=>{});
@@ -2518,7 +2518,7 @@ async function retranslateEdit(direction) {
       const target = document.getElementById('edit-target').value.trim();
       if (!target) { toast('Enter a target word first.'); return; }
       const english = await translate(target, m.myMemory, 'en');
-      document.getElementById('edit-english').value = english;
+      document.getElementById('edit-english').value = lowerFirst(english);
       if (m.rtl) document.getElementById('edit-roman').value = roughRomanise(target);
       lookupGender(target, m.myMemory).then(g=>{if(g)applyGender(g,'edit');}).catch(()=>{});
     } else {
@@ -2646,6 +2646,21 @@ function stopListening(){
 
 function setMicStatus(html,cls=''){const el=document.getElementById('mic-status');el.innerHTML=html;el.className='mic-status'+(cls?' '+cls:'');}
 
+// Translation engines and speech recognition capitalise the first letter like a sentence, but
+// vocabulary entries are lowercase. Lowercases the first letter of the first word, except for
+// "I" / "I'm" style words and acronyms or mixed-case words (USA, DNA, McDonald).
+// Only used for the translation field; target-language words are never touched.
+function lowerFirst(s){
+  if(typeof s !== 'string') return s;
+  const m = s.match(/\p{L}[\p{L}\p{M}'\u2019-]*/u);      // first word
+  if(!m) return s;
+  const word = m[0];
+  if(!/^\p{Lu}/u.test(word)) return s;                    // already lowercase (or no case)
+  if(/^I(?:$|['\u2019])/.test(word)) return s;            // I, I'm, I'll, I've, I'd
+  if(/\p{Lu}/u.test(word.slice(1))) return s;             // acronym or mixed case
+  return s.slice(0, m.index) + word.charAt(0).toLowerCase() + s.slice(m.index + 1);
+}
+
 // A speech result goes straight into the "Add a Single Card" form (there is no separate panel).
 // Existing text in the form is replaced; tags, photo/emoji and recording already chosen are kept.
 function fillFormFromSpeech(data){
@@ -2653,7 +2668,7 @@ function fillFormFromSpeech(data){
   const fe = document.getElementById('f-english');
   ft.value = data.target || '';
   document.getElementById('f-roman').value = data.roman || '';
-  fe.value = data.english || '';
+  fe.value = lowerFirst(data.english || '');
   ft.classList.remove('field-error'); fe.classList.remove('field-error');
   setManualGender(data.gender || 'neut');
   checkDuplicate('f');
